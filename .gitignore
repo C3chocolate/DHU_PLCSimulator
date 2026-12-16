@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build output (run `npm run build` to generate single-file dist/index.html)
+dist/
+*.tsbuildinfo
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Editor & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# Environment files
+.env
+.env.*
