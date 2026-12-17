@@ -5,6 +5,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  FileArchive,
   FileCode2,
   FolderOpen,
   Play,
@@ -16,6 +17,7 @@ import {
   Trash2,
   Undo2,
   Upload,
+  X,
 } from 'lucide-react';
 import { LadEditor } from './components/LadEditor';
 import { LabBenchPanel } from './components/LabBenchPanel';
@@ -23,7 +25,11 @@ import { TagTable } from './components/TagTable';
 import { WatchTable } from './components/WatchTable';
 import { S7PlcEngine } from './plc/engine';
 import { PRESET_PROJECTS } from './plc/presets';
-import { exportProjectToScl } from './plc/tiaExport';
+import {
+  exportProjectToScl,
+  exportTiaProjectZip,
+  TiaZipExportResult,
+} from './plc/tiaExport';
 import { genId } from './plc/treeOps';
 import { PlcProject, PlcSnapshot, ProgramBlock } from './plc/types';
 
@@ -147,6 +153,7 @@ export const App: React.FC = () => {
   const [monitoring, setMonitoring] = useState<boolean>(true);
   const [simSpeed, setSimSpeed] = useState<number>(1);
   const [presetMenuOpen, setPresetMenuOpen] = useState<boolean>(false);
+  const [exportGuide, setExportGuide] = useState<TiaZipExportResult | null>(null);
 
   const engineRef = useRef<S7PlcEngine>(new S7PlcEngine());
   const projectRef = useRef<PlcProject>(project);
@@ -290,6 +297,11 @@ export const App: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const handleExportTiaZip = () => {
+    const res = exportTiaProjectZip(project);
+    setExportGuide(res);
+  };
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -391,6 +403,14 @@ export const App: React.FC = () => {
             )}
           </div>
 
+          <button
+            type="button"
+            className="tb-btn tb-btn-tia"
+            onClick={handleExportTiaZip}
+            title="一键打包导出 TIA Portal V14 (S7-300) 离线导入包 (.zip)，含符号表、可转 LAD 的 .awl 源文件、梯形图预览和导入说明"
+          >
+            <FileArchive size={14} /> 导出博途包
+          </button>
           <button type="button" className="tb-btn" onClick={handleExportJson} title="导出仿真器工程 JSON">
             <Download size={14} /> 导出 JSON
           </button>
@@ -624,6 +644,83 @@ export const App: React.FC = () => {
           />
         </aside>
       </div>
+
+      {/* TIA Portal V14 Export Guide Modal */}
+      {exportGuide && (
+        <div
+          className="tia-modal-backdrop"
+          onClick={() => setExportGuide(null)}
+        >
+          <div
+            className="tia-modal"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="TIA Portal V14 离线导入指南"
+          >
+            <div className="tia-modal-header">
+              <div className="tia-modal-title">
+                <FileArchive size={16} />
+                <span>已导出 TIA Portal V14 离线导入包</span>
+              </div>
+              <button
+                type="button"
+                className="tia-modal-close"
+                onClick={() => setExportGuide(null)}
+                aria-label="关闭"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="tia-modal-body">
+              <div className="tia-modal-banner">
+                压缩包 <code>{exportGuide.zipFileName}</code> 已开始下载，包内已附带{' '}
+                <code>导入说明.txt</code>。解压后拷到装有博途 V14 的电脑按以下步骤导入即可：
+              </div>
+
+              <h4>导入步骤（S7-300 / CPU 314C-2 PN/DP）</h4>
+              <ol className="tia-guide-steps">
+                <li>
+                  <strong>导入符号表</strong>：打开博途 V14 工程 → 展开 <code>PLC 变量</code> →
+                  双击 <code>默认变量表</code> → 点击工具栏 <strong>导入</strong> → 选择{' '}
+                  <code>*_变量表.xlsx</code>（如遇格式提示，切换文件类型改用 <code>*_变量表.sdf</code>）。
+                </li>
+                <li>
+                  <strong>添加外部源文件</strong>：展开左侧项目树 <code>外部源文件</code> →
+                  双击 <code>添加新外部文件</code> → 选择 <code>*_LAD可切换.awl</code>。
+                </li>
+                <li>
+                  <strong>从源生成块</strong>：右键刚添加的 <code>.awl</code> 文件 → 点击{' '}
+                  <strong>从源生成块</strong> → 确认覆盖，自动生成定时器 DB、OB100、OB1。
+                </li>
+                <li>
+                  <strong>切换为 LAD 梯形图</strong>：在 <code>程序块</code> 中右键{' '}
+                  <code>OB1</code>（及 <code>OB100</code>）→ <strong>切换编程语言 → LAD</strong>，
+                  打开即得可编辑梯形图；最后点击编译保存即可生成 <code>.ap14</code> 工程。
+                </li>
+              </ol>
+
+              <h4>压缩包内包含文件</h4>
+              <ul className="tia-guide-files">
+                {exportGuide.files.map((f) => (
+                  <li key={f}>
+                    <code>{f}</code>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="tia-modal-footer">
+              <button
+                type="button"
+                className="tia-modal-ok"
+                onClick={() => setExportGuide(null)}
+              >
+                知道了
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
