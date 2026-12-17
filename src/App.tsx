@@ -23,6 +23,7 @@ import { TagTable } from './components/TagTable';
 import { WatchTable } from './components/WatchTable';
 import { S7PlcEngine } from './plc/engine';
 import { PRESET_PROJECTS } from './plc/presets';
+import { exportProjectToScl } from './plc/tiaExport';
 import { genId } from './plc/treeOps';
 import { PlcProject, PlcSnapshot, ProgramBlock } from './plc/types';
 
@@ -276,6 +277,19 @@ export const App: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const handleExportScl = () => {
+    const sclText = exportProjectToScl(project);
+    const blob = new Blob(['\uFEFF' + sclText], {
+      type: 'text/plain;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${project.name || 'plc_project'}_TIA_V14.scl`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -377,14 +391,22 @@ export const App: React.FC = () => {
             )}
           </div>
 
-          <button type="button" className="tb-btn" onClick={handleExportJson} title="导出工程 JSON">
-            <Download size={14} /> 导出
+          <button type="button" className="tb-btn" onClick={handleExportJson} title="导出仿真器工程 JSON">
+            <Download size={14} /> 导出 JSON
+          </button>
+          <button
+            type="button"
+            className="tb-btn"
+            onClick={handleExportScl}
+            title="导出西门子 TIA Portal V14 外部源文件 (.scl)，可在博途「外部源文件」中一键生成块"
+          >
+            <FileCode2 size={14} /> 导出 SCL
           </button>
           <button
             type="button"
             className="tb-btn"
             onClick={() => fileInputRef.current?.click()}
-            title="导入工程 JSON"
+            title="导入仿真器工程 JSON"
           >
             <Upload size={14} /> 导入
           </button>
@@ -564,6 +586,7 @@ export const App: React.FC = () => {
 
           {activeView.kind === 'tags' && (
             <TagTable
+              projectName={project.name}
               tags={project.tags}
               blocks={project.blocks}
               snapshot={snapshot}

@@ -1,10 +1,16 @@
-import React, { useMemo } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import React, { useMemo, useRef } from 'react';
+import { Download, FileSpreadsheet, Plus, Trash2, Upload } from 'lucide-react';
 import { formatTimeMs, normalizeAddress } from '../plc/address';
+import {
+  exportTagsToCsv,
+  exportTagsToTiaXlsx,
+  importTagsFromSpreadsheet,
+} from '../plc/tiaExport';
 import { collectDbInstances, genId } from '../plc/treeOps';
 import { DataType, PlcSnapshot, PlcTag, ProgramBlock } from '../plc/types';
 
 interface TagTableProps {
+  projectName: string;
   tags: PlcTag[];
   blocks: ProgramBlock[];
   snapshot: PlcSnapshot;
@@ -13,6 +19,7 @@ interface TagTableProps {
 }
 
 export const TagTable: React.FC<TagTableProps> = ({
+  projectName,
   tags,
   blocks,
   snapshot,
@@ -20,6 +27,25 @@ export const TagTable: React.FC<TagTableProps> = ({
   onChangeTags,
 }) => {
   const dbInstances = useMemo(() => collectDbInstances(blocks), [blocks]);
+  const importInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImportSpreadsheet = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = await importTagsFromSpreadsheet(file);
+      if (parsed.length === 0) {
+        alert('未在表格中找到有效变量（需包含 Name/名称 和 Logical Address/地址 列）。');
+      } else {
+        onChangeTags(parsed);
+      }
+    } catch {
+      alert('读取 Excel/CSV 文件失败，请确认文件格式正确。');
+    }
+    e.target.value = '';
+  };
 
   const addTag = () => {
     const nextIdx = tags.length + 1;
@@ -61,9 +87,42 @@ export const TagTable: React.FC<TagTableProps> = ({
             支持实物地址：%I136.0~%I137.7 (K1~K16)、%Q136.0~%Q137.7 (DO0~15)、%M、%MW
           </span>
         </div>
-        <button type="button" className="tia-btn-sm" onClick={addTag}>
-          <Plus size={14} /> 添加变量
-        </button>
+        <div className="tag-toolbar-actions">
+          <button
+            type="button"
+            className="tia-btn-outline"
+            title="导出为 TIA Portal V14 默认变量表兼容 Excel (.xlsx)"
+            onClick={() => exportTagsToTiaXlsx(tags, projectName)}
+          >
+            <FileSpreadsheet size={14} /> 导出 TIA Excel
+          </button>
+          <button
+            type="button"
+            className="tia-btn-outline"
+            title="导出为 CSV 表格"
+            onClick={() => exportTagsToCsv(tags, projectName)}
+          >
+            <Download size={14} /> 导出 CSV
+          </button>
+          <button
+            type="button"
+            className="tia-btn-outline"
+            title="导入 TIA Portal V14 导出的 .xlsx 或 .csv 变量表"
+            onClick={() => importInputRef.current?.click()}
+          >
+            <Upload size={14} /> 导入 Excel/CSV
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            style={{ display: 'none' }}
+            onChange={handleImportSpreadsheet}
+          />
+          <button type="button" className="tia-btn-sm" onClick={addTag}>
+            <Plus size={14} /> 添加变量
+          </button>
+        </div>
       </div>
 
       <div className="tag-table-scroll">

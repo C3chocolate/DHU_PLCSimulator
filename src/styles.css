@@ -1417,7 +1417,35 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
   margin-bottom: 10px;
+}
+
+.tag-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tia-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #fff;
+  color: #0f4c75;
+  border: 1px solid #94a3b8;
+  border-radius: 4px;
+  padding: 4px 9px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tia-btn-outline:hover {
+  background: #e0f2fe;
+  border-color: #0284c7;
 }
 
 .tag-hint {
