@@ -89,5 +89,8 @@ npm run build
 
 ## 常用快捷键
 
+- `Delete`：删除当前选中的元件或并联分支
+- `Ctrl + C` / `Ctrl + V`：复制并粘贴选中元件、并联分支，或整段程序段
 - `Ctrl + Z`：撤销
 - `Ctrl + Y` / `Ctrl + Shift + Z`：前进（重做）
+- `Esc`：取消当前分支合拢状态

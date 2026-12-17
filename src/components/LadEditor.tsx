@@ -11,6 +11,8 @@ import {
 import { formatTimeMs, getOperandDisplay } from '../plc/address';
 import {
   addParallelBranchToNode,
+  cloneNetworkWithNewIds,
+  cloneNodeWithNewIds,
   collectDbInstances,
   containsNodeId,
   deleteNodeById,
@@ -97,8 +99,21 @@ export const LadEditor: React.FC<LadEditorProps> = ({
   const [dragging, setDragging] = useState<DragPayload | null>(null);
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   const [branchDraw, setBranchDraw] = useState<BranchDrawState | null>(null);
+  const [clipboard, setClipboard] = useState<
+    | { kind: 'node'; node: LadNode }
+    | { kind: 'network'; network: LadNetwork }
+    | null
+  >(null);
+  const [shortcutToast, setShortcutToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const networkCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const scrollTargetNetRef = useRef<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setShortcutToast(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setShortcutToast(null), 1600);
+  };
 
   const requestScrollToNetwork = (netId: string) => {
     scrollTargetNetRef.current = netId;
@@ -453,6 +468,92 @@ export const LadEditor: React.FC<LadEditorProps> = ({
   const selectedNet = block.networks.find((n) => n.id === activeNetId) ?? null;
   const selectedNode =
     selectedNet && selectedNodeId ? findNode(selectedNet.nodes, selectedNodeId) : null;
+
+  // Keyboard shortcuts: Delete (delete node), Ctrl+C / Ctrl+V (copy/paste node or network), Escape (cancel branch)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (e.key === 'Escape' && branchDraw) {
+        setBranchDraw(null);
+        return;
+      }
+
+      if (e.key === 'Delete') {
+        if (activeNetId && selectedNodeId) {
+          e.preventDefault();
+          handleDeleteSelected();
+          showToast('已删除选中元件');
+        }
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey) {
+        const k = e.key.toLowerCase();
+        if (k === 'c') {
+          if (selectedNode) {
+            e.preventDefault();
+            setClipboard({ kind: 'node', node: structuredClone(selectedNode) });
+            showToast(
+              selectedNode.kind === 'branch'
+                ? '已复制并联分支 (Ctrl+V 粘贴)'
+                : `已复制元件 ${selectedNode.kind.toUpperCase()} (Ctrl+V 粘贴)`
+            );
+          } else if (selectedNet) {
+            e.preventDefault();
+            setClipboard({ kind: 'network', network: structuredClone(selectedNet) });
+            showToast(`已复制整段「${selectedNet.title || '程序段'}」(Ctrl+V 粘贴)`);
+          }
+        } else if (k === 'v' && clipboard) {
+          e.preventDefault();
+          if (clipboard.kind === 'node') {
+            const cloned = cloneNodeWithNewIds(clipboard.node);
+            if (!activeNetId) {
+              const newNet: LadNetwork = {
+                id: genId('net'),
+                title: '程序段 1',
+                comment: '',
+                nodes: [cloned],
+              };
+              onChangeBlock({ ...block, networks: [newNet] });
+              requestScrollToNetwork(newNet.id);
+              onSelect(newNet.id, cloned.id);
+            } else {
+              updateNetwork(activeNetId, (net) => {
+                if (selectedNodeId) {
+                  const res = insertAfterNode(net.nodes, selectedNodeId, cloned);
+                  if (res.inserted) return { ...net, nodes: res.nodes };
+                }
+                return { ...net, nodes: [...net.nodes, cloned] };
+              });
+              requestScrollToNetwork(activeNetId);
+              onSelect(activeNetId, cloned.id);
+            }
+            showToast('已粘贴元件');
+          } else if (clipboard.kind === 'network') {
+            const clonedNet = cloneNetworkWithNewIds(clipboard.network);
+            const curIdx = block.networks.findIndex((n) => n.id === activeNetId);
+            const insertAt = curIdx !== -1 ? curIdx + 1 : block.networks.length;
+            clonedNet.title = `程序段 ${insertAt + 1}`;
+            const next = [
+              ...block.networks.slice(0, insertAt),
+              clonedNet,
+              ...block.networks.slice(insertAt),
+            ];
+            onChangeBlock({ ...block, networks: next });
+            requestScrollToNetwork(clonedNet.id);
+            onSelect(clonedNet.id, null);
+            showToast('已在下方粘贴新程序段');
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeNetId, selectedNodeId, selectedNode, selectedNet, clipboard, branchDraw, block]);
 
   const wireClass = (active: boolean) =>
     isRunningMon
@@ -1440,9 +1541,10 @@ export const LadEditor: React.FC<LadEditorProps> = ({
           </>
         ) : (
           <div className="inspector-empty">
-            未选中元件 — 点击梯形图中的任意元件编辑属性，或从上方直接点击/拖拽指令到当前选中的程序段。
+            未选中元件 — 点击元件编辑属性，支持快捷键：<strong>Delete</strong> 删除、<strong>Ctrl+C / Ctrl+V</strong> 复制粘贴元件或整段程序段、<strong>Ctrl+Z / Ctrl+Y</strong> 撤销前进。
           </div>
         )}
+        {shortcutToast && <div className="shortcut-toast">{shortcutToast}</div>}
       </div>
     </div>
   );

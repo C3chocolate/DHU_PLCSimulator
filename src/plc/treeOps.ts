@@ -1,4 +1,25 @@
-import { CounterType, LadNode, ProgramBlock, TimerType } from './types';
+import { CounterType, LadNetwork, LadNode, ProgramBlock, TimerType } from './types';
+
+/** Deep-clone a LadNode with fresh unique IDs (for Ctrl+C / Ctrl+V) */
+export function cloneNodeWithNewIds(node: LadNode): LadNode {
+  if (node.kind === 'branch') {
+    return {
+      ...node,
+      id: genId('br'),
+      branches: node.branches.map((b) => b.map((c) => cloneNodeWithNewIds(c))),
+    };
+  }
+  return { ...node, id: genId(node.kind.slice(0, 3)) };
+}
+
+/** Deep-clone an entire LadNetwork with fresh unique IDs */
+export function cloneNetworkWithNewIds(net: LadNetwork): LadNetwork {
+  return {
+    ...net,
+    id: genId('net'),
+    nodes: net.nodes.map((n) => cloneNodeWithNewIds(n)),
+  };
+}
 
 export interface DbInstanceInfo {
   dbNumber: number; // 1, 2, 3... -> %DB1, %DB2
