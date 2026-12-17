@@ -1,4 +1,3 @@
-/// <reference types="vite/client" />
 import { PlcProject } from './types';
 
 export interface ProjectListItem {
@@ -9,30 +8,6 @@ export interface ProjectListItem {
   fileName?: string;
   project: PlcProject;
 }
-
-const rawProjModules = import.meta.glob<PlcProject>('../../proj/*.json', {
-  eager: true,
-  import: 'default',
-});
-
-export const PROJ_DIR_PROJECTS: ProjectListItem[] = Object.entries(rawProjModules)
-  .map(([filePath, proj]) => {
-    const fileName = filePath.split('/').pop() || filePath;
-    if (!proj || !Array.isArray(proj.blocks) || !Array.isArray(proj.tags)) {
-      return null;
-    }
-    const netCount = proj.blocks.reduce((sum, b) => sum + (b.networks?.length || 0), 0);
-    return {
-      id: `proj:${fileName}`,
-      label: proj.name || fileName.replace(/\.json$/i, ''),
-      desc: `proj/${fileName} · ${proj.tags.length} 个变量 · ${netCount} 个程序段`,
-      source: 'proj' as const,
-      fileName,
-      project: proj,
-    };
-  })
-  .filter((item): item is NonNullable<typeof item> => item !== null)
-  .sort((a, b) => a.label.localeCompare(b.label, 'zh-CN'));
 
 export const BUILTIN_PRESETS: ProjectListItem[] = [
   {
@@ -204,7 +179,4 @@ export const BUILTIN_PRESETS: ProjectListItem[] = [
   },
 ];
 
-export const PRESET_PROJECTS: ProjectListItem[] = [
-  ...PROJ_DIR_PROJECTS,
-  ...BUILTIN_PRESETS,
-];
+export const PRESET_PROJECTS: ProjectListItem[] = [...BUILTIN_PRESETS];

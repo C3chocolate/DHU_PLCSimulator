@@ -27,7 +27,7 @@ import { S7PlcEngine } from './plc/engine';
 import {
   BUILTIN_PRESETS,
   PRESET_PROJECTS,
-  PROJ_DIR_PROJECTS,
+  ProjectListItem,
 } from './plc/presets';
 import {
   exportProjectToScl,
@@ -158,6 +158,99 @@ export const App: React.FC = () => {
   const [simSpeed, setSimSpeed] = useState<number>(1);
   const [presetMenuOpen, setPresetMenuOpen] = useState<boolean>(false);
   const [exportGuide, setExportGuide] = useState<TiaZipExportResult | null>(null);
+  const [projDirProjects, setProjDirProjects] = useState<ProjectListItem[]>([]);
+  const [projApiAvailable, setProjApiAvailable] = useState<boolean>(false);
+  const [linkedDirName, setLinkedDirName] = useState<string | null>(null);
+  const dirHandleRef = useRef<FileSystemDirectoryHandle | null>(null);
+
+  const readProjectsFromDirHandle = async (
+    handle: FileSystemDirectoryHandle
+  ): Promise<ProjectListItem[]> => {
+    const items: ProjectListItem[] = [];
+    const iter = (
+      handle as unknown as {
+        values(): AsyncIterableIterator<FileSystemHandle>;
+      }
+    ).values();
+    for await (const entry of iter) {
+      if (entry.kind !== 'file' || !entry.name.toLowerCase().endsWith('.json')) continue;
+      try {
+        const file = await (entry as FileSystemFileHandle).getFile();
+        const parsed = JSON.parse(await file.text()) as PlcProject;
+        if (parsed && Array.isArray(parsed.blocks) && Array.isArray(parsed.tags)) {
+          const netCount = parsed.blocks.reduce(
+            (sum, b) => sum + (b.networks?.length || 0),
+            0
+          );
+          items.push({
+            id: `proj:${entry.name}`,
+            label: parsed.name || entry.name.replace(/\.json$/i, ''),
+            desc: `${handle.name}/${entry.name} · ${parsed.tags.length} 变量 · ${netCount} 程序段`,
+            source: 'proj',
+            fileName: entry.name,
+            project: parsed,
+          });
+        }
+      } catch {
+        // skip unreadable JSON
+      }
+    }
+    items.sort((a, b) => a.label.localeCompare(b.label, 'zh-CN'));
+    return items;
+  };
+
+  const refreshProjDir = async () => {
+    if (dirHandleRef.current) {
+      try {
+        const items = await readProjectsFromDirHandle(dirHandleRef.current);
+        setProjDirProjects(items);
+        return;
+      } catch {
+        dirHandleRef.current = null;
+        setLinkedDirName(null);
+      }
+    }
+    try {
+      const resp = await fetch('/api/proj/list', { cache: 'no-store' });
+      const ct = resp.headers.get('content-type') || '';
+      if (resp.ok && ct.includes('application/json')) {
+        const data = (await resp.json()) as { ok?: boolean; projects?: ProjectListItem[] };
+        if (data.ok && Array.isArray(data.projects)) {
+          setProjApiAvailable(true);
+          setProjDirProjects(data.projects);
+          return;
+        }
+      }
+    } catch {
+      // static / file:// mode without dev server API
+    }
+    setProjApiAvailable(false);
+  };
+
+  const handlePickLocalProjDir = async () => {
+    const picker = (
+      window as unknown as {
+        showDirectoryPicker?: () => Promise<FileSystemDirectoryHandle>;
+      }
+    ).showDirectoryPicker;
+    if (!picker) {
+      alert('当前浏览器不支持直接读取本地目录，请使用 Chrome/Edge，或通过 npm run dev 启动。');
+      return;
+    }
+    try {
+      const handle = await picker();
+      dirHandleRef.current = handle;
+      setLinkedDirName(handle.name);
+      const items = await readProjectsFromDirHandle(handle);
+      setProjDirProjects(items);
+    } catch {
+      // user cancelled picker
+    }
+  };
+
+  useEffect(() => {
+    void refreshProjDir();
+  }, []);
 
   const engineRef = useRef<S7PlcEngine>(new S7PlcEngine());
   const projectRef = useRef<PlcProject>(project);
@@ -263,7 +356,9 @@ export const App: React.FC = () => {
   };
 
   const handleLoadPreset = (presetId: string) => {
-    const found = PRESET_PROJECTS.find((p) => p.id === presetId);
+    const found = [...projDirProjects, ...BUILTIN_PRESETS].find(
+      (p) => p.id === presetId
+    );
     if (!found) return;
     engineRef.current.mres();
     const cloned = structuredClone(found.project);
@@ -386,29 +481,69 @@ export const App: React.FC = () => {
             <button
               type="button"
               className="tb-btn"
-              onClick={() => setPresetMenuOpen((o) => !o)}
+              onClick={() => {
+                setPresetMenuOpen((o) => {
+                  const next = !o;
+                  if (next) void refreshProjDir();
+                  return next;
+                });
+              }}
             >
               <FolderOpen size={14} /> 工程列表 ▾
             </button>
             {presetMenuOpen && (
               <div className="preset-menu">
-                {PROJ_DIR_PROJECTS.length > 0 && (
-                  <>
-                    <div className="preset-section-title">
-                      proj 目录工程（自动读取 · {PROJ_DIR_PROJECTS.length}）
-                    </div>
-                    {PROJ_DIR_PROJECTS.map((p) => (
+                <div className="preset-section-title preset-section-bar">
+                  <span>
+                    {linkedDirName
+                      ? `${linkedDirName}/ 目录（实时 · ${projDirProjects.length}）`
+                      : `proj/ 目录（实时 · ${projDirProjects.length}）`}
+                  </span>
+                  <span className="preset-section-actions">
+                    {(projApiAvailable || linkedDirName) && (
                       <button
-                        key={p.id}
                         type="button"
-                        className="preset-item"
-                        onClick={() => handleLoadPreset(p.id)}
+                        className="preset-mini-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void refreshProjDir();
+                        }}
                       >
-                        <strong>{p.label}</strong>
-                        <span>{p.desc}</span>
+                        刷新
                       </button>
-                    ))}
-                  </>
+                    )}
+                    {!projApiAvailable && (
+                      <button
+                        type="button"
+                        className="preset-mini-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handlePickLocalProjDir();
+                        }}
+                      >
+                        {linkedDirName ? '换目录' : '关联本地目录'}
+                      </button>
+                    )}
+                  </span>
+                </div>
+                {projDirProjects.length > 0 ? (
+                  projDirProjects.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className="preset-item"
+                      onClick={() => handleLoadPreset(p.id)}
+                    >
+                      <strong>{p.label}</strong>
+                      <span>{p.desc}</span>
+                    </button>
+                  ))
+                ) : (
+                  <div className="preset-empty">
+                    {projApiAvailable || linkedDirName
+                      ? '目录下暂无 .json 工程文件'
+                      : '静态网页模式：点击右上「关联本地目录」可实时读取 proj/'}
+                  </div>
                 )}
                 <div className="preset-section-title">预设工程</div>
                 {BUILTIN_PRESETS.map((p) => (

@@ -2217,3 +2217,37 @@ body,
   border-bottom: 1px solid #e2e8f0;
   letter-spacing: 0.2px;
 }
+
+.preset-section-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.preset-section-actions {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.preset-mini-btn {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 3px;
+  color: var(--tia-accent);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+
+.preset-mini-btn:hover {
+  background: #e0f2fe;
+  border-color: #38bdf8;
+}
+
+.preset-empty {
+  padding: 5px 8px;
+  font-size: 11px;
+  color: #64748b;
+}
