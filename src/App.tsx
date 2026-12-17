@@ -24,7 +24,11 @@ import { LabBenchPanel } from './components/LabBenchPanel';
 import { TagTable } from './components/TagTable';
 import { WatchTable } from './components/WatchTable';
 import { S7PlcEngine } from './plc/engine';
-import { PRESET_PROJECTS } from './plc/presets';
+import {
+  BUILTIN_PRESETS,
+  PRESET_PROJECTS,
+  PROJ_DIR_PROJECTS,
+} from './plc/presets';
 import {
   exportProjectToScl,
   exportTiaProjectZip,
@@ -384,11 +388,30 @@ export const App: React.FC = () => {
               className="tb-btn"
               onClick={() => setPresetMenuOpen((o) => !o)}
             >
-              <FolderOpen size={14} /> 课程预设工程 ▾
+              <FolderOpen size={14} /> 工程列表 ▾
             </button>
             {presetMenuOpen && (
               <div className="preset-menu">
-                {PRESET_PROJECTS.map((p) => (
+                {PROJ_DIR_PROJECTS.length > 0 && (
+                  <>
+                    <div className="preset-section-title">
+                      proj 目录工程（自动读取 · {PROJ_DIR_PROJECTS.length}）
+                    </div>
+                    {PROJ_DIR_PROJECTS.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className="preset-item"
+                        onClick={() => handleLoadPreset(p.id)}
+                      >
+                        <strong>{p.label}</strong>
+                        <span>{p.desc}</span>
+                      </button>
+                    ))}
+                  </>
+                )}
+                <div className="preset-section-title">预设工程</div>
+                {BUILTIN_PRESETS.map((p) => (
                   <button
                     key={p.id}
                     type="button"
