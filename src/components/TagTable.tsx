@@ -47,15 +47,95 @@ export const TagTable: React.FC<TagTableProps> = ({
     e.target.value = '';
   };
 
+  // Detect duplicate normalized addresses for live warning
+  const duplicateAddrSet = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const t of tags) {
+      const norm = normalizeAddress(t.address).toUpperCase();
+      if (!norm) continue;
+      counts.set(norm, (counts.get(norm) ?? 0) + 1);
+    }
+    const dups = new Set<string>();
+    for (const [k, c] of counts.entries()) {
+      if (c > 1) dups.add(k);
+    }
+    return dups;
+  }, [tags]);
+
+  const getNextAvailableAddress = (): string => {
+    const used = new Set(
+      tags.map((t) => normalizeAddress(t.address).toUpperCase())
+    );
+
+    const findNextBit = (
+      area: 'I' | 'Q' | 'M',
+      startByte: number,
+      startBit: number,
+      maxByte: number
+    ): string | null => {
+      let b = startByte;
+      let bit = startBit;
+      while (b <= maxByte) {
+        const candidate = `%${area}${b}.${bit}`;
+        if (!used.has(candidate)) return candidate;
+        bit += 1;
+        if (bit > 7) {
+          bit = 0;
+          b += 1;
+        }
+      }
+      return null;
+    };
+
+    const lastTag = tags[tags.length - 1];
+    if (lastTag) {
+      const lastNorm = normalizeAddress(lastTag.address).toUpperCase();
+      const mBit = lastNorm.match(/^%([IQM])(\d+)\.([0-7])$/);
+      if (mBit) {
+        const area = mBit[1] as 'I' | 'Q' | 'M';
+        const byte = parseInt(mBit[2], 10);
+        const bit = parseInt(mBit[3], 10);
+        const maxByte = area === 'M' ? 255 : 137;
+        const found = findNextBit(area, byte, bit + 1 > 7 ? 0 : bit + 1, maxByte);
+        // Handle bit wrap when starting at bit 7
+        const foundWrapped =
+          bit === 7
+            ? findNextBit(area, byte + 1, 0, maxByte)
+            : found;
+        if (foundWrapped) return foundWrapped;
+      }
+      const mWord = lastNorm.match(/^%MW(\d+)$/);
+      if (mWord) {
+        let w = parseInt(mWord[1], 10) + 2;
+        while (w <= 254) {
+          const cand = `%MW${w}`;
+          if (!used.has(cand)) return cand;
+          w += 2;
+        }
+      }
+    }
+
+    // Fallback: first unused %M100.0 .. %M255.7
+    return findNextBit('M', 100, 0, 255) || '%M200.0';
+  };
+
+  const getNextUniqueName = (): string => {
+    const usedNames = new Set(tags.map((t) => t.name.trim().toLowerCase()));
+    let n = tags.length + 1;
+    while (usedNames.has(`变量_${n}`)) n += 1;
+    return `变量_${n}`;
+  };
+
   const addTag = () => {
-    const nextIdx = tags.length + 1;
+    const nextAddr = getNextAvailableAddress();
+    const nextType: DataType = nextAddr.startsWith('%MW') ? 'Int' : 'Bool';
     onChangeTags([
       ...tags,
       {
         id: genId('tag'),
-        name: `变量_${nextIdx}`,
-        dataType: 'Bool',
-        address: `%M100.${tags.length % 8}`,
+        name: getNextUniqueName(),
+        dataType: nextType,
+        address: nextAddr,
         comment: '',
       },
     ]);
@@ -141,8 +221,10 @@ export const TagTable: React.FC<TagTableProps> = ({
           <tbody>
             {tags.map((tag, i) => {
               const live = monitoring ? getLiveVal(tag.address) : '';
+              const normAddr = normalizeAddress(tag.address).toUpperCase();
+              const isDupAddr = duplicateAddrSet.has(normAddr);
               return (
-                <tr key={tag.id}>
+                <tr key={tag.id} className={isDupAddr ? 'tag-row-dup' : ''}>
                   <td className="row-num">{i + 1}</td>
                   <td>
                     <input
@@ -164,7 +246,8 @@ export const TagTable: React.FC<TagTableProps> = ({
                   </td>
                   <td>
                     <input
-                      className="addr-input"
+                      className={`addr-input ${isDupAddr ? 'addr-dup' : ''}`}
+                      title={isDupAddr ? `地址 ${normAddr} 与其他变量重复！` : ''}
                       value={tag.address}
                       onChange={(e) => updateTag(tag.id, { address: e.target.value })}
                       onBlur={(e) =>

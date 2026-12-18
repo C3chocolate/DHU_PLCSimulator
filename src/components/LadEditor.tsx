@@ -4,6 +4,7 @@ import {
   ArrowDownRight,
   ArrowUp,
   ArrowUpRight,
+  MessageSquare,
   Plus,
   Trash2,
   X,
@@ -105,6 +106,7 @@ export const LadEditor: React.FC<LadEditorProps> = ({
     | null
   >(null);
   const [shortcutToast, setShortcutToast] = useState<string | null>(null);
+  const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
   const toastTimerRef = useRef<number | null>(null);
   const networkCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const scrollTargetNetRef = useRef<string | null>(null);
@@ -205,7 +207,7 @@ export const LadEditor: React.FC<LadEditorProps> = ({
       afterIdx !== undefined ? afterIdx + 1 : block.networks.length;
     const newNet: LadNetwork = {
       id: genId('net'),
-      title: `程序段 ${insertAt + 1}`,
+      title: '',
       comment: '',
       nodes: [],
     };
@@ -242,7 +244,7 @@ export const LadEditor: React.FC<LadEditorProps> = ({
     if (!activeNetId) {
       const newNet: LadNetwork = {
         id: genId('net'),
-        title: '程序段 1',
+        title: '',
         comment: '',
         nodes: [newNode],
       };
@@ -513,7 +515,7 @@ export const LadEditor: React.FC<LadEditorProps> = ({
             if (!activeNetId) {
               const newNet: LadNetwork = {
                 id: genId('net'),
-                title: '程序段 1',
+                title: '',
                 comment: '',
                 nodes: [cloned],
               };
@@ -536,7 +538,6 @@ export const LadEditor: React.FC<LadEditorProps> = ({
             const clonedNet = cloneNetworkWithNewIds(clipboard.network);
             const curIdx = block.networks.findIndex((n) => n.id === activeNetId);
             const insertAt = curIdx !== -1 ? curIdx + 1 : block.networks.length;
-            clonedNet.title = `程序段 ${insertAt + 1}`;
             const next = [
               ...block.networks.slice(0, insertAt),
               clonedNet,
@@ -1083,13 +1084,23 @@ export const LadEditor: React.FC<LadEditorProps> = ({
                 <input
                   className="net-title-input"
                   value={net.title}
-                  placeholder="输入程序段标题..."
+                  placeholder=""
                   onChange={(e) =>
                     updateNetwork(net.id, (n) => ({ ...n, title: e.target.value }))
                   }
                   onClick={(e) => e.stopPropagation()}
                 />
                 <div className="net-actions">
+                  <button
+                    type="button"
+                    title="显示/隐藏程序段注释"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpenComments((prev) => ({ ...prev, [net.id]: !prev[net.id] }));
+                    }}
+                  >
+                    <MessageSquare size={12} />
+                  </button>
                   <button
                     type="button"
                     title="在此程序段下方插入新程序段"
@@ -1135,15 +1146,17 @@ export const LadEditor: React.FC<LadEditorProps> = ({
                 </div>
               </div>
 
-              <input
-                className="net-comment-input"
-                value={net.comment}
-                placeholder="注释（可选）..."
-                onChange={(e) =>
-                  updateNetwork(net.id, (n) => ({ ...n, comment: e.target.value }))
-                }
-                onClick={(e) => e.stopPropagation()}
-              />
+              {(net.comment || openComments[net.id]) && (
+                <input
+                  className="net-comment-input"
+                  value={net.comment}
+                  placeholder="输入注释..."
+                  onChange={(e) =>
+                    updateNetwork(net.id, (n) => ({ ...n, comment: e.target.value }))
+                  }
+                  onClick={(e) => e.stopPropagation()}
+                />
+              )}
 
               <div className="lad-rung-canvas">
                 <div

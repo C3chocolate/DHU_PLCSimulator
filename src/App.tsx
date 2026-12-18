@@ -334,7 +334,7 @@ export const App: React.FC = () => {
       networks: [
         {
           id: genId('net'),
-          title: '程序段 1',
+          title: '',
           comment: '',
           nodes: [],
         },

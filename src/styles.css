@@ -1513,6 +1513,16 @@ body,
   color: var(--tia-teal);
 }
 
+.addr-input.addr-dup {
+  color: #dc2626 !important;
+  border: 1px solid #ef4444 !important;
+  background: #fef2f2 !important;
+}
+
+.tag-row-dup {
+  background: #fff5f5;
+}
+
 .row-num {
   color: #94a3b8;
   text-align: center;
