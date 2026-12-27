@@ -22,3 +22,8 @@ Thumbs.db
 .env.*
 
 proj/
+*.zip
+/*.json
+!package.json
+!package-lock.json
+!tsconfig.json

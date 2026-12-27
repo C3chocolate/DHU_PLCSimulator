@@ -12,7 +12,8 @@
   - **项目树**：内置 `Startup [OB100]`（CPU 从 `STOP → RUN` 时单次初始化）、`Main [OB1]`（循环扫描）、自定义 `FC` 功能块、默认变量表、以及实时监控表与时钟存储器（`MB0`）。
   - **工程持久化与 TIA Portal V14 互通**：
     - 自动保存至浏览器本地存储，支持一键 **导出 / 导入 `.json` 工程文件**，并提供 **60 步撤销 / 前进**（`Ctrl+Z` / `Ctrl+Y`）。
-    - 支持一键 **导出 TIA Portal V14 外部源文件（`.scl`）**，可在博途「外部源文件 → 添加新外部文件 → 从源生成块」中生成 `DB / FC / OB100 / OB1`。
+    - 支持一键 **导出 TIA Portal V14 梯形图与变量表视图（HTML）**，纯矢量 SVG 1:1 复刻博途 V14 界面外观（含 LAD 完整视图/纯净白底切换、S7-300 精简/完整窗口变量表切换、以及一键导出 3 倍高清 PNG 与打印 PDF）。
+    - 支持一键 **导出 TIA Portal V14 外部源文件（`.scl` / `.awl` 离线导入包）**，可在博途「外部源文件 → 添加新外部文件 → 从源生成块」中生成 `DB / FC / OB100 / OB1`。
     - 支持 **默认变量表 Excel（`.xlsx`）/ CSV 导入导出**，兼容 TIA Portal V14 变量表格式；新增变量自动按地址区顺延递增且跳过已占用地址，手动改重时实时标红预警。
 - **LAD 梯形图可视化编辑与在线监视**
   - **拖拽与分支**：支持从顶部指令栏直接拖拽指令到梯形图绿色放置点，支持拖动已有元件重排或跨段移动，支持 TIA Portal 风格的 **`↘ 打开分支` / `↗ 合拢`** 跨多元件大分支；新建程序段默认精简无冗余标题与注释栏，按需展开注释。
@@ -74,7 +75,8 @@ npm run build
 │   │   ├── address.ts      # S7-300 寻址、TIME 字面量与时钟位定义
 │   │   ├── engine.ts       # S7-300 扫描周期引擎（OB100/OB1/FC/IEC T&C）
 │   │   ├── treeOps.ts      # 梯形图树操作与背景数据块自动收集
-│   │   ├── tiaExport.ts    # TIA Portal V14 .scl 外部源文件与变量表 Excel/CSV 互通
+│   │   ├── tiaExport.ts    # TIA Portal V14 .awl/.scl 外部源文件、博途导入包与变量表 Excel/CSV 互通
+│   │   ├── tiaHtmlExport.ts # 1:1 复刻 TIA Portal V14 梯形图与默认变量表纯 SVG/HTML 导出器
 │   │   └── presets.ts      # 内置示例工程
 │   ├── components/
 │   │   ├── LadEditor.tsx       # TIA Portal 风格梯形图编辑器

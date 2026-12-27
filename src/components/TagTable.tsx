@@ -1,5 +1,5 @@
 import React, { useMemo, useRef } from 'react';
-import { Download, FileSpreadsheet, Plus, Trash2, Upload } from 'lucide-react';
+import { Download, FileSpreadsheet, Image as ImageIcon, Plus, Trash2, Upload } from 'lucide-react';
 import { formatTimeMs, normalizeAddress } from '../plc/address';
 import {
   exportTagsToCsv,
@@ -16,6 +16,7 @@ interface TagTableProps {
   snapshot: PlcSnapshot;
   monitoring: boolean;
   onChangeTags: (tags: PlcTag[]) => void;
+  onExportTiaTagHtml?: () => void;
 }
 
 export const TagTable: React.FC<TagTableProps> = ({
@@ -25,6 +26,7 @@ export const TagTable: React.FC<TagTableProps> = ({
   snapshot,
   monitoring,
   onChangeTags,
+  onExportTiaTagHtml,
 }) => {
   const dbInstances = useMemo(() => collectDbInstances(blocks), [blocks]);
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -168,6 +170,16 @@ export const TagTable: React.FC<TagTableProps> = ({
           </span>
         </div>
         <div className="tag-toolbar-actions">
+          {onExportTiaTagHtml && (
+            <button
+              type="button"
+              className="tia-btn-outline"
+              title="导出 1:1 还原 TIA Portal V14 外观的默认变量表 HTML（支持一键存 3x 高清 PNG）"
+              onClick={onExportTiaTagHtml}
+            >
+              <ImageIcon size={14} /> 导出 TIA 变量表
+            </button>
+          )}
           <button
             type="button"
             className="tia-btn-outline"

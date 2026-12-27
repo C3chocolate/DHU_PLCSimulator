@@ -8,6 +8,7 @@ import {
   FileArchive,
   FileCode2,
   FolderOpen,
+  Image as ImageIcon,
   Play,
   Plus,
   Redo2,
@@ -34,6 +35,7 @@ import {
   exportTiaProjectZip,
   TiaZipExportResult,
 } from './plc/tiaExport';
+import { exportProjectToTiaV14Html } from './plc/tiaHtmlExport';
 import { genId } from './plc/treeOps';
 import { PlcProject, PlcSnapshot, ProgramBlock } from './plc/types';
 
@@ -401,6 +403,20 @@ export const App: React.FC = () => {
     setExportGuide(res);
   };
 
+  const handleExportTiaHtml = (initialSection?: 'lad' | 'tags' | 'both') => {
+    const sec =
+      initialSection ?? (activeView.kind === 'tags' ? 'tags' : 'lad');
+    const html = exportProjectToTiaV14Html(project, sec);
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const suffix = sec === 'tags' ? 'TIA_V14_变量表' : 'TIA_V14_梯形图与变量表';
+    a.download = `${project.name || 'plc_project'}_${suffix}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -561,6 +577,14 @@ export const App: React.FC = () => {
             )}
           </div>
 
+          <button
+            type="button"
+            className="tb-btn tb-btn-tia"
+            onClick={() => handleExportTiaHtml()}
+            title="导出 1:1 还原 TIA Portal V14 外观的梯形图与变量表 HTML 页面（支持切换中文/英文、纯净白底截图与一键保存 3x 高清 PNG）"
+          >
+            <ImageIcon size={14} /> 导出 TIA 视图
+          </button>
           <button
             type="button"
             className="tb-btn tb-btn-tia"
@@ -770,6 +794,7 @@ export const App: React.FC = () => {
               snapshot={snapshot}
               monitoring={monitoring}
               onChangeTags={(tags) => setProject((p) => ({ ...p, tags }))}
+              onExportTiaTagHtml={() => handleExportTiaHtml('tags')}
             />
           )}
 

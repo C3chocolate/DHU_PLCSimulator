@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { normalizeAddress, stripQuotes } from './address';
+import { exportProjectToTiaV14Html } from './tiaHtmlExport';
 import { collectDbInstances, genId } from './treeOps';
 import { DataType, LadNetwork, LadNode, PlcProject, PlcTag, ProgramBlock } from './types';
 
@@ -856,68 +857,7 @@ function renderNetworkSvg(net: LadNetwork, tags: PlcTag[]): string {
 }
 
 export function exportProjectToVisualHtml(project: PlcProject): string {
-  const name = project.name || 'PLC_Project';
-  const tagRows = project.tags
-    .map(
-      (t, i) => `<tr>
-        <td>${i + 1}</td>
-        <td><strong>${escHtml(t.name)}</strong></td>
-        <td><code>${escHtml(t.dataType || 'Bool')}</code></td>
-        <td><code>${escHtml(normalizeAddress(t.address))}</code></td>
-        <td>${escHtml(t.comment || '')}</td>
-      </tr>`
-    )
-    .join('\n');
-
-  const blockSections = project.blocks
-    .map((b) => {
-      const normNets = normalizeNetworksForLad(b.networks || []);
-      const netCards = normNets
-        .map(
-          (net, idx) => `<div class="net-card">
-            <div class="net-head">程序段 ${idx + 1}：${escHtml(net.title || '')}${net.comment ? ` <span class="net-cmt">— ${escHtml(net.comment)}</span>` : ''}</div>
-            <div class="net-body">${renderNetworkSvg(net, project.tags)}</div>
-          </div>`
-        )
-        .join('\n');
-      return `<section>
-        <h2>${escHtml(b.type)} — ${escHtml(b.name)}</h2>
-        ${netCards}
-      </section>`;
-    })
-    .join('\n');
-
-  return `<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8" />
-<title>${escHtml(name)} — LAD 梯形图与符号表</title>
-<style>
-  body { font-family: "Microsoft YaHei", "Segoe UI", sans-serif; margin: 24px auto; max-width: 1120px; color: #0f172a; background: #f8fafc; padding: 0 16px; }
-  h1 { border-bottom: 2px solid #0284c7; padding-bottom: 8px; }
-  h2 { margin-top: 28px; color: #0369a1; }
-  table { width: 100%; border-collapse: collapse; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 24px; }
-  th, td { border: 1px solid #cbd5e1; padding: 8px 12px; text-align: left; font-size: 14px; }
-  th { background: #e2e8f0; }
-  code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-family: Consolas, monospace; }
-  .net-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 16px; overflow-x: auto; }
-  .net-head { background: #f1f5f9; padding: 8px 14px; font-weight: 600; font-size: 14px; border-bottom: 1px solid #e2e8f0; }
-  .net-cmt { font-weight: 400; color: #64748b; }
-  .net-body { padding: 10px 14px; }
-  @media print { body { background: #fff; } .net-card { break-inside: avoid; } }
-</style>
-</head>
-<body>
-  <h1>${escHtml(name)} — TIA Portal V14 (S7-300) LAD 梯形图与符号表</h1>
-  <h2>一、PLC 符号表（默认变量表）</h2>
-  <table>
-    <thead><tr><th>#</th><th>名称 (Name)</th><th>数据类型</th><th>逻辑地址</th><th>注释</th></tr></thead>
-    <tbody>${tagRows}</tbody>
-  </table>
-  <h2>二、LAD 梯形图程序（与 .awl 导出完全一致）</h2>
-  ${blockSections}
-</body>
-</html>`;
+  return exportProjectToTiaV14Html(project, 'both');
 }
 
 // ============================================================================
